@@ -34,3 +34,19 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Database
+
+The ecommerce schema lives in `prisma/schema.prisma` (PostgreSQL, money in integer cents).
+Copy `.env.example` to `.env`, set `DATABASE_URL`, then:
+
+```bash
+pnpm db:migrate   # create/update tables and generate the client
+pnpm db:studio    # browse the data
+```
+
+Import the shared client from `lib/prisma.ts` in server code only:
+
+```ts
+import { prisma } from "@/lib/prisma";
+```
