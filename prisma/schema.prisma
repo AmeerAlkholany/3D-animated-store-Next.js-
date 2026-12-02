@@ -93,8 +93,34 @@ model User {
   orders    Order[]
   reviews   Review[]
   wishlist  Wishlist?
+  sessions  RefreshSession[]
 
   @@map("users")
+}
+
+// Server-side refresh-token sessions. Added for authentication only: the access
+// token is stateless (short-lived JWT), while the refresh token is a rotating
+// opaque credential that must be revocable, which requires persistence.
+model RefreshSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  // Every rotation in a login chain shares one family so reuse can revoke the chain.
+  familyId     String    @db.Uuid
+  // SHA-256 of the refresh token: the token itself is never stored.
+  tokenHash    String    @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([familyId])
+  @@map("refresh_sessions")
 }
 
 model Address {

@@ -50,3 +50,34 @@ Import the shared client from `lib/prisma.ts` in server code only:
 ```ts
 import { prisma } from "@/lib/prisma";
 ```
+
+
+## Backend API
+
+A REST API over the same schema lives in `app/api` (routes) and `server`
+(modules, auth, HTTP). It is not wired into the storefront yet — the pages still
+read `app/_lib/catalog.ts` — so nothing above changes behaviour.
+
+- Architecture, schema analysis, auth strategy and roadmap: [docs/backend/ARCHITECTURE.md](docs/backend/ARCHITECTURE.md)
+- Every endpoint, error code and example: [docs/backend/API.md](docs/backend/API.md)
+- Browsable reference: `/api/docs` (OpenAPI 3.1 document at `/api/openapi`)
+- Health check: `/api/health`
+
+Additional environment variables beyond `DATABASE_URL` (see `.env.example`):
+`AUTH_SECRET` (32+ characters, required for auth), `ADMIN_EMAILS` (who is an
+admin), and the optional checkout pricing policy.
+
+```bash
+pnpm db:prepare   # apply the schema and the SQL-only constraints
+pnpm test         # unit tests; the checkout test runs when DATABASE_URL is set
+pnpm typecheck
+```
+
+Admins are the addresses listed in `ADMIN_EMAILS`; the schema has no role column,
+and this deliberately did not add one. The one table this work adds is
+`refresh_sessions`, needed for revocable, rotating refresh tokens — see
+[docs/backend/ARCHITECTURE.md](docs/backend/ARCHITECTURE.md).
+
+The API is a server app, so it ships with a `Dockerfile` (the storefront alone
+does not need one): the container applies the schema on boot and serves
+`next start` on `$PORT`.

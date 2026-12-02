@@ -282,6 +282,30 @@ CREATE TABLE wishlist_items (
 );
 
 -- ---------------------------------------------------------------------------
+-- Authentication sessions
+-- ---------------------------------------------------------------------------
+-- Not part of the original storefront schema: the API needs revocable,
+-- rotating refresh tokens (logout, session listing, reuse detection), which
+-- cannot be done statelessly. Access tokens stay stateless JWTs.
+
+CREATE TABLE refresh_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  family_id uuid NOT NULL, -- one login chain, shared by every rotation
+  token_hash text NOT NULL UNIQUE, -- sha256 of the refresh token, never the token
+  user_agent text,
+  ip_address text,
+  expires_at timestamptz NOT NULL, -- absolute expiry of the whole family
+  revoked_at timestamptz,
+  replaced_by_id uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_used_at timestamptz
+);
+
+CREATE INDEX refresh_sessions_user_expiry_idx ON refresh_sessions (user_id, expires_at);
+CREATE INDEX refresh_sessions_family_idx ON refresh_sessions (family_id);
+
+-- ---------------------------------------------------------------------------
 -- Timestamps
 -- ---------------------------------------------------------------------------
 

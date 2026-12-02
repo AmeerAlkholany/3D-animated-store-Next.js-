@@ -7,19 +7,24 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:studio": "prisma studio"
+    "db:prepare": "node scripts/prepare-db.mjs",
+    "db:studio": "prisma studio",
+    "test": "vitest run"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
     "@prisma/client": "6.19.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "gsap": "^3.15.1",
+    "jose": "^6.2.19",
     "lucide-react": "^1.81.0",
     "next": "16.4.6",
     "react": "19.3.0",
@@ -39,7 +44,8 @@
     "eslint-config-next": "16.4.6",
     "prisma": "6.19.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.21.0"
 }
