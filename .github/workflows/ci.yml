@@ -46,6 +46,10 @@ jobs:
 
       - run: pnpm exec prisma db push --skip-generate
 
+      - run: pnpm lint
+
+      # Route types (PageProps, LayoutProps, RouteContext) only exist once
+      # generated, so `pnpm typecheck` runs `next typegen` first.
       - run: pnpm typecheck
 
       - run: pnpm test
