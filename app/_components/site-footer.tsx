@@ -31,8 +31,8 @@ export function SiteFooter() {
       </div>
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 pb-10 text-xs text-ink-soft">
         <span>© 2026 Vesper Studio</span>
-        <Link href="/prompts/prisma-schema" className="hover:text-accent">
-          Prisma schema prompt
+        <Link href="/docs/agents" className="hover:text-accent">
+          Agent implementation plan
         </Link>
       </div>
     </footer>

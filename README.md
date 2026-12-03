@@ -81,3 +81,18 @@ and this deliberately did not add one. The one table this work adds is
 The API is a server app, so it ships with a `Dockerfile` (the storefront alone
 does not need one): the container applies the schema on boot and serves
 `next start` on `$PORT`.
+
+
+## Storefront roadmap
+
+The pages still read `app/_lib/catalog.ts` and `/shop`, `/product/[slug]` and
+`/cart` do not exist yet. The order in which the storefront is wired to the API
+and rebuilt around the 3D pieces is in
+[docs/frontend/3D-STOREFRONT-PLAN.md](docs/frontend/3D-STOREFRONT-PLAN.md).
+
+## Agent configuration
+
+`AGENTS.md` is the entry point. The always-on rules live in `.agents/rules` and
+the task workflows in `.agents/skills`. The plan and design record behind them is
+[docs/agents/IMPLEMENTATION-PLAN.md](docs/agents/IMPLEMENTATION-PLAN.md) and is
+served by the app at `/docs/agents`.
