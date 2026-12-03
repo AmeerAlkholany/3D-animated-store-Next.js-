@@ -1,8 +1,3 @@
-// Prisma schema for the interactive formalwear store.
-// PostgreSQL; money is stored as integer cents, matching priceCents in app/_lib/catalog.ts.
-// Prisma is the source of truth for the schema going forward: run `pnpm db:migrate`
-// to create the database tables. db/schema.sql is kept as a SQL reference.
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,6 +5,335 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model User {
+  id              String           @id @default(uuid()) @db.Uuid
+  email           String           @unique
+  passwordHash    String?
+  fullName        String
+  phone           String?
+  emailVerifiedAt DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  addresses       Address[]
+  carts           Cart[]
+  orders          Order[]
+  sessions        RefreshSession[]
+  reviews         Review[]
+  wishlist        Wishlist?
+
+  @@map("users")
+}
+
+model RefreshSession {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  familyId     String    @db.Uuid
+  tokenHash    String    @unique
+  userAgent    String?
+  ipAddress    String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?   @db.Uuid
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([familyId])
+  @@map("refresh_sessions")
+}
+
+model Address {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  label             String?
+  recipient         String
+  line1             String
+  line2             String?
+  city              String
+  region            String?
+  postalCode        String
+  countryCode       String   @db.Char(2)
+  isDefaultShipping Boolean  @default(false)
+  isDefaultBilling  Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Category {
+  id        String     @id @default(uuid()) @db.Uuid
+  slug      String     @unique
+  name      String
+  parentId  String?    @db.Uuid
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryTree")
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id             String           @id @default(uuid()) @db.Uuid
+  slug           String           @unique
+  title          String
+  categoryId     String?          @db.Uuid
+  description    String           @default("")
+  status         ProductStatus    @default(DRAFT)
+  basePriceCents Int
+  currency       String           @default("EUR") @db.Char(3)
+  publishedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  images         ProductImage[]
+  variants       ProductVariant[]
+  category       Category?        @relation(fields: [categoryId], references: [id])
+  reviews        Review[]
+  wishlistItems  WishlistItem[]
+
+  @@index([categoryId])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String  @id @default(uuid()) @db.Uuid
+  productId String  @db.Uuid
+  url       String
+  altText   String?
+  position  Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, position])
+  @@map("product_images")
+}
+
+model ProductVariant {
+  id                 String              @id @default(uuid()) @db.Uuid
+  productId          String              @db.Uuid
+  sku                String              @unique
+  priceCents         Int
+  compareAtCents     Int?
+  stockQuantity      Int                 @default(0)
+  weightGrams        Int?
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  cartItems          CartItem[]
+  inventoryMovements InventoryMovement[]
+  orderItems         OrderItem[]
+  product            Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributes         VariantAttribute[]
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model VariantAttribute {
+  variantId String         @db.Uuid
+  name      String
+  value     String
+  position  Int            @default(0)
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@id([variantId, name])
+  @@map("variant_attributes")
+}
+
+model Cart {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String?    @db.Uuid
+  guestToken String?    @unique
+  status     CartStatus @default(OPEN)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  items      CartItem[]
+  user       User?      @relation(fields: [userId], references: [id])
+
+  @@map("carts")
+}
+
+model CartItem {
+  cartId    String         @db.Uuid
+  variantId String         @db.Uuid
+  quantity  Int
+  addedAt   DateTime       @default(now())
+  cart      Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+
+  @@id([cartId, variantId])
+  @@map("cart_items")
+}
+
+model Coupon {
+  id               String     @id @default(uuid()) @db.Uuid
+  code             String     @unique
+  kind             CouponKind
+  value            Int
+  minSubtotalCents Int        @default(0)
+  maxDiscountCents Int?
+  usageLimit       Int?
+  timesUsed        Int        @default(0)
+  startsAt         DateTime   @default(now())
+  endsAt           DateTime?
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  orders           Order[]
+
+  @@map("coupons")
+}
+
+model Order {
+  id                 String              @id @default(uuid()) @db.Uuid
+  orderNumber        String              @unique
+  userId             String?             @db.Uuid
+  email              String
+  status             OrderStatus         @default(PENDING)
+  currency           String              @default("EUR") @db.Char(3)
+  subtotalCents      Int
+  discountCents      Int                 @default(0)
+  shippingCents      Int                 @default(0)
+  taxCents           Int                 @default(0)
+  totalCents         Int
+  couponId           String?             @db.Uuid
+  placedAt           DateTime            @default(now())
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  inventoryMovements InventoryMovement[]
+  addresses          OrderAddress[]
+  items              OrderItem[]
+  coupon             Coupon?             @relation(fields: [couponId], references: [id])
+  user               User?               @relation(fields: [userId], references: [id])
+  payments           Payment[]
+  shipments          Shipment[]
+
+  @@index([userId])
+  @@index([status, placedAt(sort: Desc)])
+  @@map("orders")
+}
+
+model OrderAddress {
+  orderId     String      @db.Uuid
+  kind        AddressKind
+  recipient   String
+  line1       String
+  line2       String?
+  city        String
+  region      String?
+  postalCode  String
+  countryCode String      @db.Char(2)
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([orderId, kind])
+  @@map("order_addresses")
+}
+
+model OrderItem {
+  id             BigInt          @id @default(autoincrement())
+  orderId        String          @db.Uuid
+  variantId      String?         @db.Uuid
+  sku            String
+  title          String
+  attributes     String          @default("")
+  quantity       Int
+  unitPriceCents Int
+  lineTotalCents Int
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant        ProductVariant? @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  orderId           String        @db.Uuid
+  provider          String
+  providerPaymentId String        @unique
+  status            PaymentStatus
+  amountCents       Int
+  currency          String        @db.Char(3)
+  paidAt            DateTime?
+  createdAt         DateTime      @default(now())
+  order             Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payments")
+}
+
+model Shipment {
+  id             String         @id @default(uuid()) @db.Uuid
+  orderId        String         @db.Uuid
+  carrier        String
+  trackingNumber String?
+  status         ShipmentStatus @default(PENDING)
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime       @default(now())
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("shipments")
+}
+
+model InventoryMovement {
+  id        BigInt          @id @default(autoincrement())
+  variantId String          @db.Uuid
+  delta     Int
+  reason    InventoryReason
+  orderId   String?         @db.Uuid
+  note      String?
+  createdAt DateTime        @default(now())
+  order     Order?          @relation(fields: [orderId], references: [id])
+  variant   ProductVariant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([variantId, createdAt(sort: Desc)])
+  @@map("inventory_movements")
+}
+
+model Review {
+  id        String       @id @default(uuid()) @db.Uuid
+  productId String       @db.Uuid
+  userId    String       @db.Uuid
+  rating    Int
+  title     String?
+  body      String
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, userId])
+  @@index([productId, status])
+  @@map("reviews")
+}
+
+model Wishlist {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @unique @db.Uuid
+  createdAt DateTime       @default(now())
+  items     WishlistItem[]
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("wishlists")
+}
+
+model WishlistItem {
+  wishlistId String   @db.Uuid
+  productId  String   @db.Uuid
+  addedAt    DateTime @default(now())
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+
+  @@id([wishlistId, productId])
+  @@map("wishlist_items")
 }
 
 enum ProductStatus {
@@ -72,379 +396,4 @@ enum ReviewStatus {
   PENDING
   APPROVED
   REJECTED
-}
-
-// ---------------------------------------------------------------------------
-// Customers
-// ---------------------------------------------------------------------------
-
-model User {
-  id              String    @id @default(uuid()) @db.Uuid
-  email           String    @unique
-  passwordHash    String?
-  fullName        String
-  phone           String?
-  emailVerifiedAt DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  addresses Address[]
-  carts     Cart[]
-  orders    Order[]
-  reviews   Review[]
-  wishlist  Wishlist?
-  sessions  RefreshSession[]
-
-  @@map("users")
-}
-
-// Server-side refresh-token sessions. Added for authentication only: the access
-// token is stateless (short-lived JWT), while the refresh token is a rotating
-// opaque credential that must be revocable, which requires persistence.
-model RefreshSession {
-  id           String    @id @default(uuid()) @db.Uuid
-  userId       String    @db.Uuid
-  // Every rotation in a login chain shares one family so reuse can revoke the chain.
-  familyId     String    @db.Uuid
-  // SHA-256 of the refresh token: the token itself is never stored.
-  tokenHash    String    @unique
-  userAgent    String?
-  ipAddress    String?
-  expiresAt    DateTime
-  revokedAt    DateTime?
-  replacedById String?   @db.Uuid
-  createdAt    DateTime  @default(now())
-  lastUsedAt   DateTime?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId, expiresAt])
-  @@index([familyId])
-  @@map("refresh_sessions")
-}
-
-model Address {
-  id                  String   @id @default(uuid()) @db.Uuid
-  userId              String   @db.Uuid
-  label               String?
-  recipient           String
-  line1               String
-  line2               String?
-  city                String
-  region              String?
-  postalCode          String
-  countryCode         String   @db.Char(2)
-  isDefaultShipping   Boolean  @default(false)
-  isDefaultBilling    Boolean  @default(false)
-  createdAt           DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  // Partial unique constraints for the two default flags are added in SQL if needed.
-  @@map("addresses")
-}
-
-// ---------------------------------------------------------------------------
-// Catalogue
-// ---------------------------------------------------------------------------
-
-model Category {
-  id        String   @id @default(uuid()) @db.Uuid
-  slug      String   @unique
-  name      String
-  parentId  String?  @db.Uuid
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-
-  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children Category[] @relation("CategoryTree")
-  products Product[]
-
-  @@map("categories")
-}
-
-model Product {
-  id             String        @id @default(uuid()) @db.Uuid
-  slug           String        @unique
-  title          String
-  categoryId     String?       @db.Uuid
-  description    String        @default("")
-  status         ProductStatus @default(DRAFT)
-  basePriceCents Int
-  currency       String        @default("EUR") @db.Char(3)
-  publishedAt    DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-
-  category Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  images   ProductImage[]
-  variants ProductVariant[]
-  reviews  Review[]
-  wishlistItems WishlistItem[]
-
-  @@index([categoryId])
-  @@map("products")
-}
-
-model ProductImage {
-  id       String @id @default(uuid()) @db.Uuid
-  productId String @db.Uuid
-  url      String
-  altText  String?
-  position Int    @default(0)
-
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  @@unique([productId, position])
-  @@map("product_images")
-}
-
-model ProductVariant {
-  id              String   @id @default(uuid()) @db.Uuid
-  productId       String   @db.Uuid
-  sku             String   @unique
-  priceCents      Int
-  compareAtCents  Int?
-  stockQuantity   Int      @default(0)
-  weightGrams     Int?
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  product           Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
-  attributes        VariantAttribute[]
-  cartItems         CartItem[]
-  orderItems        OrderItem[]
-  inventoryMovements InventoryMovement[]
-
-  @@index([productId])
-  @@map("product_variants")
-}
-
-model VariantAttribute {
-  variantId String @db.Uuid
-  name      String
-  value     String
-  position  Int    @default(0)
-
-  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
-
-  @@id([variantId, name])
-  @@map("variant_attributes")
-}
-
-// ---------------------------------------------------------------------------
-// Carts and promotions
-// ---------------------------------------------------------------------------
-
-model Cart {
-  id         String     @id @default(uuid()) @db.Uuid
-  userId     String?    @db.Uuid
-  guestToken String?    @unique
-  status     CartStatus @default(OPEN)
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
-
-  user  User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
-  items CartItem[]
-
-  @@map("carts")
-}
-
-model CartItem {
-  cartId    String   @db.Uuid
-  variantId String   @db.Uuid
-  quantity  Int
-  addedAt   DateTime @default(now())
-
-  cart    Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
-
-  @@id([cartId, variantId])
-  @@map("cart_items")
-}
-
-model Coupon {
-  id                String     @id @default(uuid()) @db.Uuid
-  code              String     @unique
-  kind              CouponKind
-  // PERCENT: basis points (1250 = 12.5%). FIXED: cents.
-  value             Int
-  minSubtotalCents  Int        @default(0)
-  maxDiscountCents  Int?
-  usageLimit        Int?
-  timesUsed         Int        @default(0)
-  startsAt          DateTime   @default(now())
-  endsAt            DateTime?
-  isActive          Boolean    @default(true)
-  createdAt         DateTime   @default(now())
-
-  orders Order[]
-
-  @@map("coupons")
-}
-
-// ---------------------------------------------------------------------------
-// Orders
-// ---------------------------------------------------------------------------
-
-model Order {
-  id             String      @id @default(uuid()) @db.Uuid
-  orderNumber    String      @unique
-  userId         String?     @db.Uuid
-  email          String
-  status         OrderStatus @default(PENDING)
-  currency       String      @default("EUR") @db.Char(3)
-  subtotalCents  Int
-  discountCents  Int         @default(0)
-  shippingCents  Int         @default(0)
-  taxCents       Int         @default(0)
-  totalCents     Int
-  couponId       String?     @db.Uuid
-  placedAt       DateTime    @default(now())
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-
-  user        User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
-  coupon      Coupon?              @relation(fields: [couponId], references: [id], onDelete: SetNull)
-  addresses   OrderAddress[]
-  items       OrderItem[]
-  payments    Payment[]
-  shipments   Shipment[]
-  inventoryMovements InventoryMovement[]
-
-  @@index([userId])
-  @@index([status, placedAt(sort: Desc)])
-  @@map("orders")
-}
-
-model OrderAddress {
-  orderId     String      @db.Uuid
-  kind        AddressKind
-  recipient   String
-  line1       String
-  line2       String?
-  city        String
-  region      String?
-  postalCode  String
-  countryCode String      @db.Char(2)
-
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  @@id([orderId, kind])
-  @@map("order_addresses")
-}
-
-model OrderItem {
-  id             BigInt  @id @default(autoincrement())
-  orderId        String  @db.Uuid
-  variantId      String? @db.Uuid
-  sku            String
-  title          String
-  attributes     String  @default("")
-  quantity       Int
-  unitPriceCents Int
-  lineTotalCents Int
-
-  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
-
-  @@index([orderId])
-  @@index([variantId])
-  @@map("order_items")
-}
-
-model Payment {
-  id                 String        @id @default(uuid()) @db.Uuid
-  orderId            String        @db.Uuid
-  provider           String
-  providerPaymentId  String        @unique
-  status             PaymentStatus
-  amountCents        Int
-  currency           String        @db.Char(3)
-  paidAt             DateTime?
-  createdAt          DateTime      @default(now())
-
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  @@index([orderId])
-  @@map("payments")
-}
-
-model Shipment {
-  id             String         @id @default(uuid()) @db.Uuid
-  orderId        String         @db.Uuid
-  carrier        String
-  trackingNumber String?
-  status         ShipmentStatus @default(PENDING)
-  shippedAt      DateTime?
-  deliveredAt    DateTime?
-  createdAt      DateTime       @default(now())
-
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  @@index([orderId])
-  @@map("shipments")
-}
-
-model InventoryMovement {
-  id        BigInt          @id @default(autoincrement())
-  variantId String          @db.Uuid
-  delta     Int
-  reason    InventoryReason
-  orderId   String?         @db.Uuid
-  note      String?
-  createdAt DateTime        @default(now())
-
-  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
-  order   Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
-
-  @@index([variantId, createdAt(sort: Desc)])
-  @@map("inventory_movements")
-}
-
-// ---------------------------------------------------------------------------
-// Reviews and wishlists
-// ---------------------------------------------------------------------------
-
-model Review {
-  id        String       @id @default(uuid()) @db.Uuid
-  productId String       @db.Uuid
-  userId    String       @db.Uuid
-  rating    Int
-  title     String?
-  body      String
-  status    ReviewStatus @default(PENDING)
-  createdAt DateTime     @default(now())
-
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([productId, userId])
-  @@index([productId, status])
-  @@map("reviews")
-}
-
-model Wishlist {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @unique @db.Uuid
-  createdAt DateTime @default(now())
-
-  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items WishlistItem[]
-
-  @@map("wishlists")
-}
-
-model WishlistItem {
-  wishlistId String   @db.Uuid
-  productId  String   @db.Uuid
-  addedAt    DateTime @default(now())
-
-  wishlist Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
-  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  @@id([wishlistId, productId])
-  @@map("wishlist_items")
 }

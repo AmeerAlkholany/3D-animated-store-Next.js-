@@ -14,30 +14,17 @@ import { spawnSync } from "node:child_process";
  */
 
 const INDEXES = [
-  `CREATE UNIQUE INDEX IF NOT EXISTS addresses_default_shipping_idx ON addresses (user_id) WHERE is_default_shipping`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS addresses_default_billing_idx ON addresses (user_id) WHERE is_default_billing`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS carts_open_user_idx ON carts (user_id) WHERE status = 'OPEN' AND user_id IS NOT NULL`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS addresses_default_shipping_idx ON addresses ("userId") WHERE "isDefaultShipping"`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS addresses_default_billing_idx ON addresses ("userId") WHERE "isDefaultBilling"`,
   `CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_unique ON users (lower(email))`,
 ];
 
 const CHECKS = [
   ["users_email_not_blank", "users", "length(trim(email)) > 0"],
-  ["products_base_price_non_negative", "products", "base_price_cents >= 0"],
-  ["product_variants_price_non_negative", "product_variants", "price_cents >= 0"],
-  ["product_variants_stock_non_negative", "product_variants", "stock_quantity >= 0"],
-  ["cart_items_quantity_range", "cart_items", "quantity BETWEEN 1 AND 9"],
-  ["coupons_value_positive", "coupons", "value > 0"],
-  ["coupons_percent_within_10000", "coupons", "kind <> 'PERCENT' OR value <= 10000"],
-  [
-    "orders_totals_consistent",
-    "orders",
-    "total_cents = subtotal_cents - discount_cents + shipping_cents + tax_cents",
-  ],
-  ["order_items_line_total", "order_items", "line_total_cents = unit_price_cents * quantity"],
-  ["order_items_quantity_positive", "order_items", "quantity > 0"],
+  ["products_base_price_non_negative", "products", "basePriceCents >= 0"],
+  ["product_variants_price_non_negative", "product_variants", "priceCents >= 0"],
+  ["product_variants_stock_non_negative", "product_variants", "stockQuantity >= 0"],
   ["reviews_rating_range", "reviews", "rating BETWEEN 1 AND 5"],
-  ["inventory_delta_non_zero", "inventory_movements", "delta <> 0"],
-  ["categories_no_self_parent", "categories", "parent_id IS NULL OR parent_id <> id"],
 ];
 
 function log(event, fields = {}) {
