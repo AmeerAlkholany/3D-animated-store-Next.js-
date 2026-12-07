@@ -55,6 +55,12 @@ with no products and no reachable database is a nicer-looking 404.
 - Verify: `GET /api/products?limit=8` returns eight active pieces with variants;
   `/api/health` is `200`.
 
+Status: `prisma/seed.mjs` is written and wired — `pnpm db:seed`, and
+`scripts/prepare-db.mjs` runs it on boot when `products` is empty — but it has
+not been run against a live database. The deployment still has no
+`DATABASE_URL`, so the boot log says `db skipped` and every catalogue read fails
+on a connection error rather than on code.
+
 ## 4. Phase 2 — one data layer, no HTTP hop inside the server
 
 Server Components read the catalogue by calling `server/modules/catalog/service.ts`
@@ -65,7 +71,8 @@ build time; and going through the service keeps the `select`ed DTOs typed.
 
 Client code (cart, checkout, reviews) keeps using `/api/*` with
 `credentials: "same-origin"` and a small wrapper in `app/_lib/api.ts` that unwraps
-`{ data }` and throws the `error.code` on failure.
+`{ data }` and throws the `error.code` on failure. The wrapper is written;
+nothing calls it yet.
 
 Note: `cacheComponents` is on in `next.config.ts`. Catalogue reads are either
 wrapped in a `"use cache"` boundary (with `cacheLife`) or done inside a

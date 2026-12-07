@@ -42,8 +42,14 @@ Copy `.env.example` to `.env`, set `DATABASE_URL`, then:
 
 ```bash
 pnpm db:migrate   # create/update tables and generate the client
+pnpm db:seed      # the eight pieces, five categories and their variants
 pnpm db:studio    # browse the data
 ```
+
+The catalogue lives in the database. `prisma/seed.mjs` is the data; it is
+idempotent (categories upsert by slug, products by slug, variants by sku), so it
+can be re-run after an edit. `pnpm db:prepare` runs it on boot too, but only when
+the `products` table is empty.
 
 Import the shared client from `lib/prisma.ts` in server code only:
 

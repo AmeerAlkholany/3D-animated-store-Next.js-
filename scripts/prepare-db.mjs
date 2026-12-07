@@ -44,6 +44,37 @@ function log(event, fields = {}) {
   console.log(JSON.stringify({ ...fields, event, time: new Date().toISOString() }));
 }
 
+/**
+ * The database is the catalogue, so a database with nothing in it gets the eight
+ * pieces from `prisma/seed.mjs`. Only when `products` is empty: a piece an
+ * operator deliberately deleted must not come back on the next boot.
+ */
+async function seedIfEmpty(prisma) {
+  let count;
+
+  try {
+    const rows = await prisma.$queryRawUnsafe("SELECT COUNT(*)::int AS count FROM products");
+    count = Array.isArray(rows) && rows[0] ? rows[0].count : 0;
+  } catch (error) {
+    log("db.count_failed", { level: "warn", message: String(error) });
+    return;
+  }
+
+  if (count > 0) {
+    log("db.seed_skipped", { reason: "catalogue is not empty", count });
+    return;
+  }
+
+  const seed = spawnSync(process.execPath, ["prisma/seed.mjs"], {
+    stdio: "inherit",
+    env: process.env,
+  });
+
+  if (seed.status !== 0) {
+    log("db.seed_failed", { status: seed.status ?? "not started" });
+  }
+}
+
 async function attempt(label, run) {
   try {
     await run();
@@ -88,6 +119,8 @@ async function main() {
         prisma.$executeRawUnsafe(`ALTER TABLE "${table}" ADD CONSTRAINT "${name}" CHECK (${expression})`),
       );
     }
+
+    await seedIfEmpty(prisma);
 
     log("db.ready");
   } finally {
