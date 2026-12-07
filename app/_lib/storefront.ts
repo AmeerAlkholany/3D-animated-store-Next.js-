@@ -81,7 +81,8 @@ async function readCatalogue(category?: string): Promise<Omit<Catalogue, "pageEr
 
   return {
     products: page.items.map(toStorefrontProduct),
-    categories: categories.items.filter((item) => item.parentId === null || !item.parentId),
+    // The tree's roots are the top-level categories; `items` is flat.
+    categories: categories.tree,
   };
 }
 
